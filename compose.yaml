@@ -1,0 +1,32 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000" # Пробрасываем порт приложения наружу
+    env_file:
+      - .env
+    environment:
+      # Переопределяем URL базы данных: хост 'db' — это имя сервиса базы данных ниже
+      - DATABASE_URL=postgresql://guestbook:${DB_PASSWORD}@db:5432/guestbook
+    depends_on:
+      db:
+        condition: service_healthy # Ждем, пока БД полностью запустится
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=guestbook
+      - POSTGRES_PASSWORD=${DB_PASSWORD} # Берем пароль из .env через переменную
+      - POSTGRES_DB=guestbook
+    volumes:
+      - pgdata:/var/lib/postgresql/data # Сохраняем данные в именованный том
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guestbook -d guestbook"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pgdata: # Объявляем том для хранения данных
